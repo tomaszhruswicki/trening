@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import * as M from "../js/model.js"; import * as U from "../js/util.js";
+import { extraStats } from "../js/workout.js"; import * as M from "../js/model.js"; import * as U from "../js/util.js";
 
 const ath = { sportSettings: [{ types: ["Ride"], ftp: 250, lthr: 160, max_hr: 180, power_zones: [55, 75, 90, 105, 120, 150, 999], hr_zones: [130, 144, 150, 160] }, { types: ["Run"], threshold_pace: 4, pace_zones: [77, 88, 95, 100, 103, 111, 999] }] };
 const ride = ath.sportSettings[0], run = ath.sportSettings[1];
@@ -47,7 +47,6 @@ test("przebieg: średnie w przedziałach, krótka luka łączona, długa zostaje
   const t = M.trace({ time: [0, 1, 2, 3, 10, 100], watts: [100, 100, 200, 200, 200, 300], heartrate: [0, 0, 0, 0, 0, 0] }, 100);
   assert.equal(t.watts[0], 100); assert.equal(t.watts[6], 200); assert.equal(t.watts[50], null); assert.equal(t.watts[100], 300); assert.equal(t.heartrate, undefined); assert.equal(M.trace({}), null);
 });
-test("kolor intensywności: punkty skali i skrajne", () => { assert.equal(M.intensityColor(20), "#479C80"); assert.equal(M.intensityColor(75), "#ee8636"); assert.equal(M.intensityColor(130), "#514862"); assert.equal(M.intensityColor(NaN), null); });
 test("cel w strefie tętna i tempa: kolor i wysokość jak ta sama strefa mocy", () => {
   const h = M.stepTarget({ hr: { value: 2, units: "hr_zone" } }, ride); assert.deepEqual([h.lo, h.hi], [130, 144]); assert.ok(h.eq > 55 && h.eq <= 75, String(h.eq));
   const p = M.stepTarget({ pace: { value: 82, units: "%pace" } }, run); assert.equal(p.pct, 82); assert.ok(p.eq > 55 && p.eq <= 75);
@@ -61,4 +60,25 @@ test("opis Markdown: formatowanie działa, HTML i złe linki nie", () => {
 test("trening z planu z innego dnia nie jest poza planem", () => {
   const c = { activities: [{ id: "1", date: "2026-01-02", start_date_local: "2026-01-02T10:00:00", paired_event_id: 5 }], events: [{ id: 5, date: "2026-01-01", start_date_local: "2026-01-01T00:00:00", category: "WORKOUT", type: "Ride" }] };
   assert.equal(M.dayView(c, "2026-01-02", "2026-01-03").items[0].from, "2026-01-01");
+});
+test("strefy: numer i kolor, własne granice, wartości skrajne", () => {
+  assert.equal(M.zoneIndex(55), 0); assert.equal(M.zoneIndex(70), 1); assert.equal(M.zoneIndex(300), 6); assert.equal(M.zoneIndex(100, [60, 90, 999]), 2);
+  assert.equal(M.zoneColor(70), M.ZCOL[1]); assert.equal(M.zoneColor(NaN), null);
+});
+test("strefy formy: granice i brak danych", () => {
+  assert.deepEqual([-31, -30, -10, 4.9, 5, 20, 60].map(f => M.formZone(f).key), ["risk", "opt", "grey", "grey", "fresh", "trans", "trans"]); assert.equal(M.formZone(NaN), null);
+});
+test("kolor realizacji pozycji kalendarza", () => {
+  const ev = { icu_training_load: 100 }, act = l => ({ icu_training_load: l });
+  assert.deepEqual([{ ev, state: "planned" }, { ev, state: "missed" }, { ev, act: act(100), state: "done" }, { ev, act: act(60), state: "done" }, { ev, act: act(20), state: "done" }, { act: act(5), state: "extra" }, { act: act(5), state: "extra", from: "2026-01-01" }].map(M.itemStatus), ["plan", "miss", "good", "warn", "bad", "extra", "good"]);
+});
+test("trening z planu z innego dnia: ten sam kolor w obu dniach", () => {
+  const c = { activities: [{ id: "1", date: "2026-01-02", start_date_local: "2026-01-02T10:00:00", paired_event_id: 5, icu_training_load: 20 }], events: [{ id: 5, date: "2026-01-01", start_date_local: "2026-01-01T00:00:00", category: "WORKOUT", type: "Ride", icu_training_load: 100 }] };
+  assert.deepEqual(["2026-01-01", "2026-01-02"].map(d => M.itemStatus(M.dayView(c, d, "2026-01-03").items[0])), ["bad", "bad"]);
+});
+test("liczby poza tabelą planu nie giną przy brakujących polach", () => {
+  const k = (a, run) => extraStats(a, run).map(x => x[0]);
+  assert.deepEqual(k({ moving_time: 3000, icu_training_load: 30, average_heartrate: 110 }), ["Tętno śr."]);
+  assert.deepEqual(k({ moving_time: 3000, icu_training_load: 30, icu_weighted_avg_watts: 200, average_heartrate: 140 }), ["Moc NP", "Tętno śr."]);
+  assert.deepEqual(k({ moving_time: 3000, distance: 9000, average_speed: 3 }, true), ["Tempo"]);
 });

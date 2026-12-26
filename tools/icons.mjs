@@ -1,10 +1,10 @@
-// Generuje ikony PNG bez zależności: czarne tło, cztery słupki (tydzień treningu).
+// Generuje ikony PNG bez zależności: granatowe tło, cztery słupki w kolorach stref.
 import fs from "fs"; import zlib from "zlib";
 const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
 function png(S) {
-  const bg = [0, 0, 0], col = [[235, 226, 217], [204, 221, 71], [235, 226, 217], [162, 60, 223]], hs = [0.24, 0.38, 0.30, 0.54], w = 0.105, step = 0.155, x0 = 0.5 - 1.5 * step, base = 0.77;
+  const bg = [19, 38, 58], col = [[0, 158, 128], [255, 203, 14], [255, 127, 14], [221, 4, 71]], hs = [0.24, 0.34, 0.44, 0.54], w = 0.105, step = 0.155, x0 = 0.5 - 1.5 * step, base = 0.77;
   const raw = Buffer.alloc((S * 3 + 1) * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const fx = (x + 0.5) / S, fy = (y + 0.5) / S; let c = bg;

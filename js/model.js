@@ -33,7 +33,7 @@ export function dayView(cache, date, today) {
   cache.activities.filter(a => a.date === date && !used.has(a.id)).sort((a, b) => a.start_date_local.localeCompare(b.start_date_local))
     .forEach(act => {
       const p = act.paired_event_id && cache.events.find(e => String(e.id) === String(act.paired_event_id));
-      items.push({ ev: null, act, state: "extra", ...(p ? { from: p.date } : {}) }); // from: wykonany plan z innego dnia
+      items.push({ ev: null, act, state: "extra", ...(p ? { from: p.date, plan: p } : {}) }); // from: wykonany plan z innego dnia
     });
   const covers = e => e.date <= date && date < ((e.end_date_local || "").slice(0, 10) || addDays(e.date, 1)) || e.date === date;
   return {
@@ -117,20 +117,24 @@ export function coachText(ev) {
   return d.split("\n").filter(l => !/^\s*-\s/.test(l) && !/^\s*(.{0,40}\s)?\d+\s?x\s*$/i.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-// ---------- Kolor intensywności (skala jak w kalendarzu Intervals i movementcare360: % progu, Low 50, High 95) ----------
-const STOPS = [[55, "479C80"], [62.5, "449A2F"], [67.5, "D4AD3A"], [75, "EE8636"], [85, "CC2D4E"], [92.5, "6236C2"], [97.5, "514862"]];
-const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
-export function intensityColor(p) {
-  if (!Number.isFinite(p)) return null;
-  if (p <= STOPS[0][0]) return "#" + STOPS[0][1];
-  for (let i = 1; i < STOPS.length; i++) if (p <= STOPS[i][0]) {
-    const [a, A] = STOPS[i - 1], [b, B] = STOPS[i], t = (p - a) / (b - a), x = rgb(A), y = rgb(B);
-    return "#" + x.map((v, k) => Math.round(v + (y[k] - v) * t).toString(16).padStart(2, "0")).join("");
-  }
-  return "#" + STOPS[STOPS.length - 1][1];
-}
-
 // ---------- Strefy ----------
+// Kolory stref jak w Intervals.icu
+export const ZCOL = ["#009E80", "#009E00", "#FFCB0E", "#FF7F0E", "#DD0447", "#6633CC", "#504861"];
+// % progu -> numer strefy od 0; tops = górne granice stref w %
+export const zoneIndex = (p, tops = ZONE_TOPS) => { const t = tops.filter(x => x < 999), i = t.findIndex(x => p <= x); return Math.min(6, i < 0 ? t.length : i); };
+export const zoneColor = (p, tops) => Number.isFinite(p) ? ZCOL[zoneIndex(p, tops)] : null;
+// Strefy formy (fitness minus zmęczenie) jak na wykresie Intervals.icu
+export const FORM = [
+  { key: "risk", lo: -Infinity, hi: -30, name: "wysokie ryzyko", color: "#DD0447" }, { key: "opt", lo: -30, hi: -10, name: "optymalna", color: "#009E00" },
+  { key: "grey", lo: -10, hi: 5, name: "neutralna", color: "#8A96A3" }, { key: "fresh", lo: 5, hi: 20, name: "świeżość", color: "#2F7FD0" }, { key: "trans", lo: 20, hi: Infinity, name: "przejściowa", color: "#FFCB0E" }];
+export const formZone = f => Number.isFinite(f) ? FORM.find(z => f < z.hi) || FORM[4] : null;
+// Kolor realizacji pozycji kalendarza: good | warn | bad | miss | plan | extra
+export function itemStatus({ ev, act, state, from, plan }) {
+  if (state === "planned") return "plan";
+  if (state === "missed") return "miss";
+  if (state === "extra") return from ? compliance(plan, act)?.key || "good" : "extra";
+  return compliance(ev, act)?.key || "good";
+}
 // Czas w strefach aktywności: rower z mocy, bieg z tempa, bez nich z tętna -> { kind, secs: [..] } albo null
 export function zoneTimes(a) {
   const sum = z => z && z.some(x => x > 0) ? z : null;

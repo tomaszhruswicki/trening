@@ -2,7 +2,7 @@
 
 ## Cel
 
-Minimalistyczna aplikacja (PWA) do podglądu planu, wykonanych treningów, wellness, gotowości i formy z Intervals.icu. Uproszczone Podsumowanie z movementcare360 na telefon. Docelowy adres: https://trening.movementcare.pl.
+Minimalistyczna aplikacja (PWA) do podglądu planu, wykonanych treningów, wellness, gotowości i formy z Intervals.icu. Uproszczone Podsumowanie z movementcare360 na telefon. Adres: https://tomaszhruswicki.github.io/trening/, docelowo https://trening.movementcare.pl.
 
 Użytkownik: Tomasz. Później zawodnicy movementcare i tryb trenera (zastąpienie mobilnego Intervals), warunki w `docs/roadmapa.md`.
 
@@ -15,6 +15,7 @@ Użytkownik: Tomasz. Później zawodnicy movementcare i tryb trenera (zastąpien
 - Zapis do Intervals tylko po działaniu użytkownika (ankieta, ocena, komentarz), tylko zmienione pola, bez automatycznego ponawiania.
 - Gotowość: ta sama metoda co w movementcare360 (`js/profile/logic.js`, `CONFIG.profile`). Zmiana progów zawsze w obu miejscach.
 - Fitness, zmęczenie, obciążenie i eFTP bierzemy z Intervals, nie liczymy ich sami.
+- Wygląd neutralny, bez identyfikacji movementcare: układ jak TrainingPeaks, wykresy i strefy jak Intervals.icu (`docs/decyzje.md`).
 - Prosto: nowa funkcja musi pomagać w codziennym podglądzie. Analiza szczegółowa zostaje w movementcare360.
 - Po zmianie `npm test`. Nowy plik w `js/` dopisz do `SHELL` w `sw.js` (pilnuje tego test).
 
@@ -33,6 +34,6 @@ Użytkownik: Tomasz. Później zawodnicy movementcare i tryb trenera (zastąpien
 
 ## Stan (26.12.2026)
 
-- Wersja 0.1.0: Dzień, Trening, Tydzień, Forma, Ustawienia, pokaz, praca bez sieci.
+- Wersja 0.2.0: Dzień, Trening, Tydzień, Forma, Ustawienia, pokaz, praca bez sieci.
 - Sprawdzone na danych fikcyjnych w Chrome; format odpowiedzi API porównany z prawdziwym kontem. Niesprawdzone: logowanie prawdziwym kluczem i zapis z aplikacji, iPhone.
-- Nie wdrożone na serwer.
+- Wdrożone na GitHub Pages, domena movementcare.pl później.

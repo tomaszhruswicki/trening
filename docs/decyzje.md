@@ -2,6 +2,13 @@
 
 Najnowsze na górze.
 
+## 26.12.2026: wygląd (0.2.0)
+
+- **Neutralny wygląd zamiast identyfikacji movementcare** (decyzja Tomasza): przejrzystość TrainingPeaks i analityka Intervals.icu. Nazwa w aplikacji: „Trening”.
+- **Z TrainingPeaks:** tydzień jako kalendarz z kartami, kolor lewej krawędzi = realizacja (zielony 80-120%, żółty 50-150%, pomarańczowy poza tym, czerwony niewykonany, szary plan, niebieski poza planem), tabela plan / wykonanie / %.
+- **Z Intervals.icu:** kolory stref Z1-Z7, moc wypełniona kolorami stref, forma na tle stref (granice -30, -10, 5, 20), gęste siatki liczb.
+- **Kroki planu w kolorze strefy**, nie w skali intensywności całego treningu: Z2 jest zielona wszędzie tak samo.
+
 ## 26.12.2026: MVP
 
 - **Osobny projekt, nie część movementcare360 ani fuelingu.** movementcare360 jest lokalne i trzyma dane wielu zawodników; tu ma być lekki podgląd na telefon. Osobna subdomena = osobna pamięć przeglądarki, więc klucz wkleja się osobno niż w fuelingu.

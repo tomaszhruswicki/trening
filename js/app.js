@@ -21,7 +21,7 @@ function render(keep) {
   const y = keep ? scrollY : 0; shown = v;
   if (!on) renderLogin(main, ctx);
   else if (v === "ustawienia") renderSettings(main, ctx);
-  else if (!S.cache.fetchedAt) main.innerHTML = `<p class="empty load">${busy ? "Pobieranie danych z Intervals…" : "Brak danych. Dotknij Odśwież."}</p>`;
+  else if (!S.cache.fetchedAt) main.innerHTML = `<p class="empty load">${busy ? "Pobieranie danych z Intervals…" : "Brak danych. Dotknij strzałki u góry, żeby pobrać."}</p>`;
   else if (v === "tydzien") renderWeek(main, isDate(id) ? id : todayISO());
   else if (v === "forma") renderForm(main, ctx);
   else if (v === "trening") renderActivity(main, id, ctx);

@@ -1,9 +1,9 @@
 // Widok wykonanego treningu: liczby, plan, przebieg, strefy, odcinki, ocena, komentarze.
 import { S } from "./store.js";
 import { esc, fmt, hm, clock, pace, dlong, dayName } from "./util.js";
-import { kindOf, sportName, trace, zoneTimes, sportSettings } from "./model.js";
+import { kindOf, sportName, trace, zoneTimes, sportSettings, zoneColor, itemStatus } from "./model.js";
 import { lineChart, zoneBars } from "./charts.js";
-import { planBody, planMeta, actStats, tiles, complianceChip, drawSteps, coachBlock, FEEL } from "./workout.js";
+import { planBody, actStats, tiles, complianceChip, planTable, sportIcon, drawSteps, coachBlock, FEEL } from "./workout.js";
 import { getActivity, getIntervals, getStreams, getMessages, sendMessage, rateActivity, errText } from "./api.js";
 
 let token = 0;
@@ -20,18 +20,18 @@ export function renderActivity(el, id, { toast }) {
   if (!a) { el.innerHTML = back + `<section class="card"><p>Nie ma tego treningu w pobranych danych.</p></section>`; bindBack(); return; }
   const run = kindOf(a.type) === "run", ev = a.paired_event_id ? S.cache.events.find(e => String(e.id) === String(a.paired_event_id)) : null, z = zoneTimes(a);
   el.innerHTML = `<div id="act" class="view">${back}
-    <section class="card"><h2 class="wt big">${esc(a.name || "Trening")}</h2><div id="stats">${tiles(actStats(a, run))}</div>${complianceChip(ev, a)}</section>
+    <section class="card wo s-${itemStatus(ev ? { ev, act: a, state: "done" } : { act: a, state: "extra" })}"><div class="wh">${sportIcon(a.type)}<h2>${esc(a.name || "Trening")}</h2>${complianceChip(ev, a)}</div><div id="stats">${tiles(actStats(a, run))}</div></section>
     <section class="card"><h2>Przebieg</h2><div id="trace"><p class="empty">Pobieranie…</p></div></section>
     ${z ? `<section class="card"><h2>Czas w strefach <small>${z.kind}</small></h2>${zoneBars(z.secs, clock)}</section>` : ""}
     <section class="card" id="lapsCard" hidden><h2>Odcinki</h2><div id="laps"></div></section>
-    ${ev ? `<section class="card"><h2>Plan</h2><p class="meta">${planMeta(ev).join(" · ")}</p>${planBody(ev, S.cache.athlete)}</section>` : ""}
-    <section class="card"><h2>Twoja ocena</h2><fieldset><legend>Ciężkość (RPE 1-10)</legend><div class="seg rpe">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-rpe="${i + 1}" aria-pressed="${a.icu_rpe === i + 1}">${i + 1}</button>`).join("")}</div></fieldset>
-      <fieldset><legend>Odczucie</legend><div class="seg">${[1, 2, 3, 4, 5].map(f => `<button type="button" data-feel="${f}" aria-pressed="${a.feel === f}">${FEEL[f]}</button>`).join("")}</div></fieldset><p class="small muted">Zapisuje się w Intervals od razu po dotknięciu.</p></section>
+    ${ev ? `<section class="card"><h2>Plan i wykonanie</h2>${planTable(ev, a)}${planBody(ev, S.cache.athlete)}</section>` : ""}
+    <section class="card"><h2>Twoja ocena</h2><div role="group" aria-label="Ciężkość RPE"><h3>Ciężkość (RPE 1-10)</h3><div class="seg rpe">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-rpe="${i + 1}" aria-pressed="${a.icu_rpe === i + 1}">${i + 1}</button>`).join("")}</div></div>
+      <div role="group" aria-label="Odczucie"><h3>Odczucie</h3><div class="seg">${[1, 2, 3, 4, 5].map(f => `<button type="button" data-feel="${f}" aria-pressed="${a.feel === f}">${FEEL[f]}</button>`).join("")}</div></div><p class="small muted">Zapisuje się w Intervals od razu po dotknięciu.</p></section>
     <section class="card"><h2>Komentarze</h2><div id="msgs"><p class="empty">Pobieranie…</p></div>
       <label class="sr" for="msg">Nowy komentarz</label><textarea id="msg" data-id="${esc(id)}" rows="2" placeholder="Dodaj komentarz do treningu">${esc(drafts[id] || "")}</textarea><div class="row"><button class="btn primary" id="send" type="button">Wyślij</button><span class="small muted">Widoczny dla osób, które widzą ten trening w Intervals.</span></div></section></div>`;
   bindBack();
   const q = s => el.querySelector(s);
-  if (ev) el.querySelectorAll("[data-steps]").forEach(x => drawSteps(x, ev, S.cache.athlete, 76));
+  if (ev) el.querySelectorAll("[data-steps]").forEach(x => drawSteps(x, ev, S.cache.athlete, 56));
 
   function bindBack() { el.querySelector("#back").onclick = () => history.length > 1 ? history.back() : (location.hash = a ? `#/dzien/${a.date}` : "#/dzien"); }
   const fail = (sel, what) => e => { if (alive()) q(sel).innerHTML = `<p class="empty">${what}: ${esc(errText(e))}</p>`; };
@@ -44,6 +44,9 @@ export function renderActivity(el, id, { toast }) {
     if (d.icu_intensity > 0) more.push(["IF", Math.round(d.icu_intensity), "%"]);
     if (d.average_cadence > 0) more.push(["Kadencja", Math.round(d.average_cadence * (run ? 2 : 1)), run ? "kr./min" : "obr./min"]);
     if (d.total_elevation_gain > 0) more.push(["Przewyższenie", Math.round(d.total_elevation_gain), "m"]);
+    if (d.icu_variability_index > 0) more.push(["VI", fmt(d.icu_variability_index, 2), ""]);
+    if (d.icu_efficiency_factor > 0) more.push(["EF", fmt(d.icu_efficiency_factor, 2), ""]);
+    if (d.icu_joules > 0) more.push(["Praca", Math.round(d.icu_joules / 1000), "kJ"]);
     if (Number.isFinite(d.decoupling)) more.push(["Dryf", fmt(d.decoupling, 1), "%"]);
     if (d.calories > 0) more.push(["Energia", Math.round(d.calories), "kcal"]);
     q("#stats").innerHTML = tiles([...actStats(a, run), ...more]) + (d.description ? coachBlock(d.description, "Opis z zegarka lub aplikacji") : "");
@@ -52,15 +55,16 @@ export function renderActivity(el, id, { toast }) {
   getStreams(id).then(st => {
     if (!alive()) return;
     const t = trace(st), box = q("#trace"), n = t?.t.length, has = k => t && t[k];
-    const defs = [has("watts") && ["Moc", "watts", "var(--violet)", v => `${Math.round(v)} W`, v => Math.round(v), { min: 0, area: true }], run && has("velocity_smooth") && ["Tempo", "velocity_smooth", "var(--c3)", v => `${pace(v)} /km`, pace, {}], has("heartrate") && ["Tętno", "heartrate", "var(--c2)", v => `${Math.round(v)} bpm`, v => Math.round(v), {}], has("altitude") && ["Wysokość", "altitude", "var(--muted)", v => `${Math.round(v)} m`, v => Math.round(v), { area: true, height: 84 }]].filter(Boolean);
+    const ss = sportSettings(S.cache.athlete, a.type), zone = (thr, tops) => thr > 0 ? v => zoneColor(v / thr * 100, tops?.length ? tops : undefined) : null; // słupki w kolorach stref
+    const defs = [has("watts") && ["Moc", "watts", "var(--ink)", v => `${Math.round(v)} W`, v => Math.round(v), { min: 0, height: 150, fill: zone(ss?.ftp, ss?.power_zones) }], run && has("velocity_smooth") && ["Tempo", "velocity_smooth", "var(--pace)", v => `${pace(v)} /km`, pace, {}], has("heartrate") && ["Tętno", "heartrate", "var(--hr)", v => `${Math.round(v)} bpm`, v => Math.round(v), {}], has("altitude") && ["Wysokość", "altitude", "var(--alt)", v => `${Math.round(v)} m`, v => Math.round(v), { area: true, height: 70 }]].filter(Boolean);
     if (!defs.length) { box.innerHTML = `<p class="empty">Brak przebiegu dla tego treningu.</p>`; return; }
     const total = t.t[n - 1], every = [300, 600, 900, 1800, 3600, 7200].find(x => total / x <= 6) || 14400, xt = [];
     for (let s = 0; s <= total; s += every) xt.push({ i: Math.round(s / total * (n - 1)), text: every >= 3600 || s >= 3600 ? hm(s) : `${s / 60}′` });
     box.innerHTML = defs.map(d => `<h3>${d[0]}</h3><div data-t="${d[1]}"></div>`).join("");
-    defs.forEach(([name, k, color, text, y, o]) => {
+    defs.forEach(([name, k, color, text, y, o], j) => {
       // bieg: postoje nie rozciągają osi tempa
       const values = k === "velocity_smooth" ? t[k].map(v => v > 1.2 ? v : null) : t[k];
-      lineChart(box.querySelector(`[data-t="${k}"]`), { n, height: o.height || 130, min: o.min, yText: v => String(y(v)), xTicks: xt, title: i => clock(t.t[i]), label: `${name} w czasie treningu`, series: [{ name, color, values, text, area: o.area, width: 1.6 }] });
+      lineChart(box.querySelector(`[data-t="${k}"]`), { n, height: o.height || 110, min: o.min, yText: v => String(y(v)), xTicks: j === defs.length - 1 ? xt : [], title: i => clock(t.t[i]), label: `${name} w czasie treningu`, series: [{ name, color, values, text, fill: o.fill, area: o.area || (k === "watts" && !o.fill), width: 1.5 }] });
     });
   }).catch(fail("#trace", "Nie udało się pobrać przebiegu"));
 
@@ -68,9 +72,9 @@ export function renderActivity(el, id, { toast }) {
     if (!alive()) return;
     const work = l.filter(x => x.type === "WORK"), list = work.length ? work : l;
     if (list.length < 2) return;
-    const pw = list.some(x => x.average_watts > 0) && !run, sp = run && list.some(x => x.average_speed > 0), ftp = sportSettings(S.cache.athlete, a.type)?.ftp;
+    const pw = list.some(x => x.average_watts > 0) && !run, sp = run && list.some(x => x.average_speed > 0), set = sportSettings(S.cache.athlete, a.type), ftp = set?.ftp;
     q("#lapsCard").hidden = false;
-    q("#laps").innerHTML = `<div class="scroll"><table><thead><tr><th>#</th><th>Czas</th>${pw ? `<th>Moc</th>${ftp ? "<th>% FTP</th>" : ""}` : ""}${sp ? "<th>Tempo</th>" : ""}<th>Tętno</th></tr></thead><tbody>${list.slice(0, 60).map((x, i) => `<tr><td>${i + 1}</td><td>${clock(x.moving_time || x.elapsed_time || 0)}</td>${pw ? `<td>${x.average_watts > 0 ? Math.round(x.average_watts) + " W" : "–"}</td>${ftp ? `<td>${x.average_watts > 0 ? Math.round(x.average_watts / ftp * 100) + "%" : "–"}</td>` : ""}` : ""}${sp ? `<td>${pace(x.average_speed)}</td>` : ""}<td>${x.average_heartrate > 0 ? Math.round(x.average_heartrate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+    q("#laps").innerHTML = `<div class="scroll"><table><thead><tr><th>#</th><th>Czas</th>${pw ? `<th>Moc</th>${ftp ? "<th>% FTP</th>" : ""}` : ""}${sp ? "<th>Tempo</th>" : ""}<th>Tętno</th></tr></thead><tbody>${list.slice(0, 60).map((x, i) => `<tr><td>${i + 1}</td><td>${clock(x.moving_time || x.elapsed_time || 0)}</td>${pw ? `<td>${x.average_watts > 0 ? Math.round(x.average_watts) + " W" : "–"}</td>${ftp ? `<td>${x.average_watts > 0 ? `<i class="dotz" style="background:${zoneColor(x.average_watts / ftp * 100, set.power_zones?.length ? set.power_zones : undefined)}"></i>${Math.round(x.average_watts / ftp * 100)}%` : "–"}</td>` : ""}` : ""}${sp ? `<td>${pace(x.average_speed)}</td>` : ""}<td>${x.average_heartrate > 0 ? Math.round(x.average_heartrate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
   }).catch(() => {}); // karta odcinków zostaje ukryta
 
   const showMsgs = l => { q("#msgs").innerHTML = l.length ? l.map(m => `<div class="msg"><div><b>${esc(m.name || "Intervals")}</b> <span class="muted small">${esc(when(m.created))}</span></div><p>${esc(m.content)}</p></div>`).join("") : `<p class="empty">Brak komentarzy.</p>`; };
