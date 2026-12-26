@@ -34,6 +34,6 @@ Użytkownik: Tomasz. Później zawodnicy movementcare i tryb trenera (zastąpien
 
 ## Stan (26.12.2026)
 
-- Wersja 0.2.0: Dzień, Trening, Tydzień, Forma, Ustawienia, pokaz, praca bez sieci.
+- Wersja 0.3.0: Dzień, Trening, Tydzień, Forma, Ustawienia, pokaz, praca bez sieci.
 - Sprawdzone na danych fikcyjnych w Chrome; format odpowiedzi API porównany z prawdziwym kontem. Niesprawdzone: logowanie prawdziwym kluczem i zapis z aplikacji, iPhone.
 - Wdrożone na GitHub Pages, domena movementcare.pl później.

@@ -29,3 +29,17 @@ const MON = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipc
 export const dnum = s => { const d = parseD(s); return `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`; };
 export const dlong = s => { const d = parseD(s); return `${d.getDate()} ${MON[d.getMonth()]}`; };
 export const dayName = (s, today = todayISO()) => ({ 0: "Dziś", "-1": "Wczoraj", 1: "Jutro" })[daysBetween(today, s)] || DOWL[parseD(s).getDay()].replace(/^./, c => c.toUpperCase());
+const MONS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+// Podziałka osi czasu treningu: [{ s, text }]
+export function timeTicks(a, b, n = 5) {
+  const step = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].find(x => (b - a) / x <= n) || 28800, out = [];
+  for (let s = Math.ceil(a / step) * step; s <= b; s += step) out.push({ s, text: step < 60 ? clock(s) : s >= 3600 ? hm(s) : `${s / 60}′` });
+  return out;
+}
+// Podziałka osi dni od dates[a] do dates[b]: dni, tygodnie albo miesiące: [{ i, text }]
+export function dayTicks(dates, a, b, n = 6) {
+  const span = b - a, out = [];
+  if (span <= 70) { const step = [1, 2, 3, 7, 14].find(x => span / x <= n) || 14; for (let i = b; i >= a; i -= step) out.unshift({ i, text: dnum(dates[i]) }); return out; }
+  for (let i = a; i <= b; i++) if (dates[i].endsWith("-01")) { const m = +dates[i].slice(5, 7) - 1; out.push({ i, text: m ? MONS[m] : dates[i].slice(0, 4) }); }
+  const k = Math.ceil(out.length / n); return out.filter((_, i) => i % k === 0);
+}

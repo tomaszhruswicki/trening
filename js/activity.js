@@ -1,8 +1,8 @@
 // Widok wykonanego treningu: liczby, plan, przebieg, strefy, odcinki, ocena, komentarze.
 import { S } from "./store.js";
-import { esc, fmt, hm, clock, pace, dlong, dayName } from "./util.js";
-import { kindOf, sportName, trace, zoneTimes, sportSettings, zoneColor, itemStatus } from "./model.js";
-import { lineChart, zoneBars } from "./charts.js";
+import { esc, fmt, hm, clock, pace, dlong, dayName, timeTicks } from "./util.js";
+import { kindOf, sportName, trace, rangeStats, zoneTimes, sportSettings, zoneColor, itemStatus } from "./model.js";
+import { lineChart, zoneBars, chartView, zoomBar, brush, paceTicks } from "./charts.js";
 import { planBody, actStats, tiles, complianceChip, planTable, sportIcon, drawSteps, coachBlock, FEEL } from "./workout.js";
 import { getActivity, getIntervals, getStreams, getMessages, sendMessage, rateActivity, errText } from "./api.js";
 
@@ -21,16 +21,16 @@ export function renderActivity(el, id, { toast }) {
   const run = kindOf(a.type) === "run", ev = a.paired_event_id ? S.cache.events.find(e => String(e.id) === String(a.paired_event_id)) : null, z = zoneTimes(a);
   el.innerHTML = `<div id="act" class="view">${back}
     <section class="card wo s-${itemStatus(ev ? { ev, act: a, state: "done" } : { act: a, state: "extra" })}"><div class="wh">${sportIcon(a.type)}<h2>${esc(a.name || "Trening")}</h2>${complianceChip(ev, a)}</div><div id="stats">${tiles(actStats(a, run))}</div></section>
-    <section class="card"><h2>Przebieg</h2><div id="trace"><p class="empty">Pobieranie…</p></div></section>
+    <section class="card" id="traceCard"><h2>Przebieg</h2><div id="trace"><p class="empty">Pobieranie…</p></div></section>
     ${z ? `<section class="card"><h2>Czas w strefach <small>${z.kind}</small></h2>${zoneBars(z.secs, clock)}</section>` : ""}
-    <section class="card" id="lapsCard" hidden><h2>Odcinki</h2><div id="laps"></div></section>
+    <section class="card" id="lapsCard" hidden><h2>Odcinki<small>dotknij, żeby przybliżyć</small></h2><div id="laps"></div></section>
     ${ev ? `<section class="card"><h2>Plan i wykonanie</h2>${planTable(ev, a)}${planBody(ev, S.cache.athlete)}</section>` : ""}
     <section class="card"><h2>Twoja ocena</h2><div role="group" aria-label="Ciężkość RPE"><h3>Ciężkość (RPE 1-10)</h3><div class="seg rpe">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-rpe="${i + 1}" aria-pressed="${a.icu_rpe === i + 1}">${i + 1}</button>`).join("")}</div></div>
-      <div role="group" aria-label="Odczucie"><h3>Odczucie</h3><div class="seg">${[1, 2, 3, 4, 5].map(f => `<button type="button" data-feel="${f}" aria-pressed="${a.feel === f}">${FEEL[f]}</button>`).join("")}</div></div><p class="small muted">Zapisuje się w Intervals od razu po dotknięciu.</p></section>
+      <div role="group" aria-label="Odczucie"><h3>Odczucie</h3><div class="seg feel">${[1, 2, 3, 4, 5].map(f => `<button type="button" data-feel="${f}" aria-pressed="${a.feel === f}">${FEEL[f]}</button>`).join("")}</div></div><p class="small muted">Zapisuje się w Intervals od razu po dotknięciu.</p></section>
     <section class="card"><h2>Komentarze</h2><div id="msgs"><p class="empty">Pobieranie…</p></div>
       <label class="sr" for="msg">Nowy komentarz</label><textarea id="msg" data-id="${esc(id)}" rows="2" placeholder="Dodaj komentarz do treningu">${esc(drafts[id] || "")}</textarea><div class="row"><button class="btn primary" id="send" type="button">Wyślij</button><span class="small muted">Widoczny dla osób, które widzą ten trening w Intervals.</span></div></section></div>`;
   bindBack();
-  const q = s => el.querySelector(s);
+  const q = s => el.querySelector(s); let view = null; // wspólny zakres czasu wykresów
   if (ev) el.querySelectorAll("[data-steps]").forEach(x => drawSteps(x, ev, S.cache.athlete, 56));
 
   function bindBack() { el.querySelector("#back").onclick = () => history.length > 1 ? history.back() : (location.hash = a ? `#/dzien/${a.date}` : "#/dzien"); }
@@ -54,18 +54,29 @@ export function renderActivity(el, id, { toast }) {
 
   getStreams(id).then(st => {
     if (!alive()) return;
-    const t = trace(st), box = q("#trace"), n = t?.t.length, has = k => t && t[k];
-    const ss = sportSettings(S.cache.athlete, a.type), zone = (thr, tops) => thr > 0 ? v => zoneColor(v / thr * 100, tops?.length ? tops : undefined) : null; // słupki w kolorach stref
-    const defs = [has("watts") && ["Moc", "watts", "var(--ink)", v => `${Math.round(v)} W`, v => Math.round(v), { min: 0, height: 150, fill: zone(ss?.ftp, ss?.power_zones) }], run && has("velocity_smooth") && ["Tempo", "velocity_smooth", "var(--pace)", v => `${pace(v)} /km`, pace, {}], has("heartrate") && ["Tętno", "heartrate", "var(--hr)", v => `${Math.round(v)} bpm`, v => Math.round(v), {}], has("altitude") && ["Wysokość", "altitude", "var(--alt)", v => `${Math.round(v)} m`, v => Math.round(v), { area: true, height: 70 }]].filter(Boolean);
-    if (!defs.length) { box.innerHTML = `<p class="empty">Brak przebiegu dla tego treningu.</p>`; return; }
-    const total = t.t[n - 1], every = [300, 600, 900, 1800, 3600, 7200].find(x => total / x <= 6) || 14400, xt = [];
-    for (let s = 0; s <= total; s += every) xt.push({ i: Math.round(s / total * (n - 1)), text: every >= 3600 || s >= 3600 ? hm(s) : `${s / 60}′` });
-    box.innerHTML = defs.map(d => `<h3>${d[0]}</h3><div data-t="${d[1]}"></div>`).join("");
-    defs.forEach(([name, k, color, text, y, o], j) => {
-      // bieg: postoje nie rozciągają osi tempa
-      const values = k === "velocity_smooth" ? t[k].map(v => v > 1.2 ? v : null) : t[k];
-      lineChart(box.querySelector(`[data-t="${k}"]`), { n, height: o.height || 110, min: o.min, yText: v => String(y(v)), xTicks: j === defs.length - 1 ? xt : [], title: i => clock(t.t[i]), label: `${name} w czasie treningu`, series: [{ name, color, values, text, fill: o.fill, area: o.area || (k === "watts" && !o.fill), width: 1.5 }] });
-    });
+    const box = q("#trace"), has = k => st[k]?.some(v => v > 0), end = st.time?.[st.time.length - 1];
+    const ss = sportSettings(S.cache.athlete, a.type), int = v => String(Math.round(v)), zone = (thr, tops) => thr > 0 ? v => zoneColor(v / thr * 100, tops?.length ? tops : undefined) : null; // słupki w kolorach stref
+    const defs = [
+      has("watts") && { k: "watts", name: "Moc", unit: "W", color: "var(--acc)", y: int, min: 0, height: 190, fill: zone(ss?.ftp, ss?.power_zones), floor: 0 },
+      run && has("velocity_smooth") && { k: "velocity_smooth", name: "Tempo", unit: "min/km", color: "var(--pace)", y: pace, height: 170, ticks: paceTicks, floor: 1.2, best: "najszybciej" }, // postoje nie rozciągają osi tempa
+      has("heartrate") && { k: "heartrate", name: "Tętno", unit: "bpm", color: "var(--hr)", y: int, height: 160, area: true, floor: 1 },
+      has("altitude") && { k: "altitude", name: "Wysokość", unit: "m", color: "var(--alt)", y: int, height: 96, area: true, floor: -Infinity }].filter(Boolean);
+    if (!defs.length || !(end > 0)) { box.innerHTML = `<p class="empty">Brak przebiegu dla tego treningu.</p>`; return; }
+    view = chartView({ max: Math.round(end), minSpan: 20 });
+    box.innerHTML = `<div id="zb"></div><div id="br"></div>${defs.map(d => `<div data-t="${d.k}"></div>`).join("")}<p class="small muted">Rozsuń dwa palce albo dotknij dwa razy, żeby przybliżyć. Średnie dotyczą widocznego fragmentu.</p>`;
+    const points = Math.min(400, Math.max(160, box.clientWidth)); let memo = null; // jedno przeliczenie na zmianę zakresu dla wszystkich wykresów
+    const part = (x, y) => memo?.x === x && memo.y === y ? memo.t : (memo = { x, y, t: trace(st, points, x, y) }).t;
+    zoomBar(q("#zb"), view, v => v.cur !== null ? clock(v.cur) : v.full ? `Całość, ${clock(v.b)}` : `${clock(v.a)} – ${clock(v.b)} (${clock(v.b - v.a)})`);
+    const main = trace(st, 240); brush(q("#br"), main[defs[0].k], defs[0].color, view);
+    defs.forEach((d, j) => lineChart(q(`[data-t="${d.k}"]`), {
+      name: d.name, unit: d.unit, height: d.height, min: d.min, ticks: d.ticks, yText: d.y, label: `${d.name} w czasie treningu`,
+      data: (x, y) => { const t = part(x, y), n = t.t.length, last = t.t[n - 1]; return { n, title: i => clock(t.t[i]), xTicks: j === defs.length - 1 || !j ? timeTicks(x, last).map(m => ({ i: (m.s - x) / ((last - x) || 1) * (n - 1), text: m.text })) : [],
+        series: [{ name: d.name, color: d.color, fill: d.fill, area: d.area || (d.k === "watts" && !d.fill), width: 1.75, values: t[d.k].map(v => v >= d.floor ? v : null) }] }; },
+      readout: (i, p) => {
+        if (i !== null) { const v = p.series[0].values[i]; return `<span><b>${Number.isFinite(v) ? d.y(v) : "–"}</b></span>${d.k === "watts" && ss?.ftp > 0 && Number.isFinite(v) ? `<em>${Math.round(v / ss.ftp * 100)}% FTP</em>` : ""}`; }
+        const s = rangeStats(st, d.k, view.a, view.b, d.floor); return s ? `<span>śr. <b>${d.y(s.avg)}</b></span><span>${d.best || "maks."} <b>${d.y(s.max)}</b></span>` : "";
+      },
+    }, view));
   }).catch(fail("#trace", "Nie udało się pobrać przebiegu"));
 
   getIntervals(id).then(l => {
@@ -74,7 +85,14 @@ export function renderActivity(el, id, { toast }) {
     if (list.length < 2) return;
     const pw = list.some(x => x.average_watts > 0) && !run, sp = run && list.some(x => x.average_speed > 0), set = sportSettings(S.cache.athlete, a.type), ftp = set?.ftp;
     q("#lapsCard").hidden = false;
-    q("#laps").innerHTML = `<div class="scroll"><table><thead><tr><th>#</th><th>Czas</th>${pw ? `<th>Moc</th>${ftp ? "<th>% FTP</th>" : ""}` : ""}${sp ? "<th>Tempo</th>" : ""}<th>Tętno</th></tr></thead><tbody>${list.slice(0, 60).map((x, i) => `<tr><td>${i + 1}</td><td>${clock(x.moving_time || x.elapsed_time || 0)}</td>${pw ? `<td>${x.average_watts > 0 ? Math.round(x.average_watts) + " W" : "–"}</td>${ftp ? `<td>${x.average_watts > 0 ? `<i class="dotz" style="background:${zoneColor(x.average_watts / ftp * 100, set.power_zones?.length ? set.power_zones : undefined)}"></i>${Math.round(x.average_watts / ftp * 100)}%` : "–"}</td>` : ""}` : ""}${sp ? `<td>${pace(x.average_speed)}</td>` : ""}<td>${x.average_heartrate > 0 ? Math.round(x.average_heartrate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+    q("#laps").innerHTML = `<div class="scroll"><table><thead><tr><th>#</th><th>Czas</th>${pw ? `<th>Moc</th>${ftp ? "<th>% FTP</th>" : ""}` : ""}${sp ? "<th>Tempo</th>" : ""}<th>Tętno</th></tr></thead><tbody>${list.slice(0, 60).map((x, i) => `<tr data-lap="${i}"><td>${i + 1}</td><td>${clock(x.moving_time || x.elapsed_time || 0)}</td>${pw ? `<td>${x.average_watts > 0 ? Math.round(x.average_watts) + " W" : "–"}</td>${ftp ? `<td>${x.average_watts > 0 ? `<i class="dotz" style="background:${zoneColor(x.average_watts / ftp * 100, set.power_zones?.length ? set.power_zones : undefined)}"></i>${Math.round(x.average_watts / ftp * 100)}%` : "–"}</td>` : ""}` : ""}${sp ? `<td>${pace(x.average_speed)}</td>` : ""}<td>${x.average_heartrate > 0 ? Math.round(x.average_heartrate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+    // Dotknięcie odcinka przybliża go na wykresach
+    el.querySelectorAll("[data-lap]").forEach(r => r.onclick = () => {
+      const x = list[+r.dataset.lap], len = x.elapsed_time || x.moving_time; if (!view || !Number.isFinite(x.start_time) || !(len > 0)) return;
+      view.set(x.start_time - len * 0.15, x.start_time + len * 1.15); el.querySelectorAll("[data-lap]").forEach(n => n.classList.toggle("on", n === r));
+      const { a, b } = view; view.sub(r.closest("table"), () => { if (view.a !== a || view.b !== b) r.classList.remove("on"); }); // inny zakres = odcinek przestaje być zaznaczony
+      q("#traceCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }).catch(() => {}); // karta odcinków zostaje ukryta
 
   const showMsgs = l => { q("#msgs").innerHTML = l.length ? l.map(m => `<div class="msg"><div><b>${esc(m.name || "Intervals")}</b> <span class="muted small">${esc(when(m.created))}</span></div><p>${esc(m.content)}</p></div>`).join("") : `<p class="empty">Brak komentarzy.</p>`; };

@@ -3,7 +3,7 @@ import { S, setKey, wipe, persist } from "./store.js";
 import { esc } from "./util.js";
 import { getAthlete, slimAthlete, errText } from "./api.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const SECURITY = `<ul class="plain"><li>Klucz i dane zostają w pamięci tej przeglądarki. Aplikacja nie ma serwera, konta ani analityki.</li><li>Łączy się wyłącznie z intervals.icu.</li><li>Klucz daje pełny dostęp do Twojego konta Intervals. Nie wklejaj go na cudzym urządzeniu. Nowy klucz w Intervals unieważnia stary.</li></ul>`;

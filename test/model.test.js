@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { extraStats } from "../js/workout.js"; import * as M from "../js/model.js"; import * as U from "../js/util.js";
+import { clampView, chartView, edgeRange, paceTicks } from "../js/charts.js"; import { extraStats } from "../js/workout.js"; import * as M from "../js/model.js"; import * as U from "../js/util.js";
 
 const ath = { sportSettings: [{ types: ["Ride"], ftp: 250, lthr: 160, max_hr: 180, power_zones: [55, 75, 90, 105, 120, 150, 999], hr_zones: [130, 144, 150, 160] }, { types: ["Run"], threshold_pace: 4, pace_zones: [77, 88, 95, 100, 103, 111, 999] }] };
 const ride = ath.sportSettings[0], run = ath.sportSettings[1];
@@ -81,4 +81,34 @@ test("liczby poza tabelą planu nie giną przy brakujących polach", () => {
   assert.deepEqual(k({ moving_time: 3000, icu_training_load: 30, average_heartrate: 110 }), ["Tętno śr."]);
   assert.deepEqual(k({ moving_time: 3000, icu_training_load: 30, icu_weighted_avg_watts: 200, average_heartrate: 140 }), ["Moc NP", "Tętno śr."]);
   assert.deepEqual(k({ moving_time: 3000, distance: 9000, average_speed: 3 }, true), ["Tempo"]);
+});
+test("zakres wykresu: granice, najmniejszy fragment, przesuwanie bez zmiany szerokości", () => {
+  assert.deepEqual(clampView(-50, 50, 0, 1000, 20), [0, 100]); assert.deepEqual(clampView(950, 1050, 0, 1000, 20), [900, 1000]);
+  assert.deepEqual(clampView(500, 502, 0, 1000, 20), [491, 511]); assert.deepEqual(clampView(-500, 5000, 0, 1000, 20), [0, 1000]);
+  globalThis.requestAnimationFrame = () => 1;
+  const v = chartView({ max: 1000, minSpan: 20 }); assert.equal(v.full, true); v.zoom(0.5, 800); assert.deepEqual([v.a, v.b], [400, 900]); assert.equal(v.full, false);
+  v.pan(300); assert.deepEqual([v.a, v.b], [500, 1000]); v.zoom(4); assert.equal(v.full, true); v.at(5000); assert.equal(v.cur, 1000); v.set(0, 100); assert.equal(v.cur, null);
+});
+test("przybliżony przebieg ma większą dokładność, średnia liczona z surowych danych", () => {
+  const time = Array.from({ length: 3601 }, (_, i) => i), st = { time, watts: time.map(i => i >= 600 && i < 660 ? 300 : 100) };
+  assert.equal(M.trace(st, 60).t.length, 61); const z = M.trace(st, 60, 600, 660); assert.equal(z.t[0], 600); assert.equal(z.t.length, 61); assert.equal(z.watts[0], 300); assert.equal(z.watts[60], 100);
+  assert.deepEqual(M.rangeStats(st, "watts", 600, 659), { avg: 300, max: 300 }); assert.equal(M.rangeStats(st, "watts", 9000, 9100), null);
+  assert.equal(M.rangeStats({ time: [0, 1, 2], heartrate: [0, 100, 120] }, "heartrate", 0, 2, 1).avg, 110);
+});
+test("podziałki: czas, dni i okrągłe tempo", () => {
+  assert.deepEqual(U.timeTicks(0, 3600).map(x => x.text), ["0′", "15′", "30′", "45′", "1:00"]); assert.deepEqual(U.timeTicks(610, 640).map(x => x.s), [610, 620, 630, 640]);
+  const d = Array.from({ length: 200 }, (_, i) => U.addDays("2025-11-20", i)); assert.deepEqual(U.dayTicks(d, 0, 100).map(x => x.text), ["gru", "2026", "lut"]); assert.equal(U.dayTicks(d, 0, 14).at(-1).i, 14);
+  assert.deepEqual(paceTicks(1000 / 350, 1000 / 290).map(v => Math.round(1000 / v)), [360, 330, 300, 270]);
+});
+test("uchwyt paska: drugi koniec stoi, także za krawędzią osi i przy najmniejszym zakresie", () => {
+  const v = chartView({ max: 3600, a: 1200, b: 2400, minSpan: 20 });
+  for (const x of [600, -120, -264, -600]) { v.edge("a", x, 2400); assert.equal(v.b, 2400); } assert.equal(v.a, 0);
+  for (const x of [2390, 2500, 3000]) { v.edge("a", x, 2400); assert.deepEqual([v.a, v.b], [2380, 2400]); }
+  v.set(1200, 2400); for (const x of [3000, 3720, 4000]) { v.edge("b", x, 1200); assert.equal(v.a, 1200); } assert.equal(v.b, 3600);
+  v.edge("b", 100, 1200); assert.deepEqual([v.a, v.b], [1200, 1220]); assert.deepEqual(edgeRange("a", 100.5, 2400, 0, 3600, 20), [101, 2400]);
+});
+test("gładzik: małe ruchy sumują się w widoku dni", () => {
+  const v = chartView({ max: 450, a: 409, b: 450, minSpan: 7 }); for (let i = 0; i < 100; i++) v.scroll(-3 / 330 * 41); assert.deepEqual([v.a, v.b], [372, 413]);
+  const z = chartView({ max: 450, a: 429, b: 450, minSpan: 7 }); for (let i = 0; i < 50; i++) z.pinch(-1.5 * 0.012, 440); assert.ok(z.b - z.a < 15);
+  for (let i = 0; i < 200; i++) z.pinch(-0.02, 440); const s = z.b - z.a; for (let i = 0; i < 10; i++) z.pinch(0.03, 440); assert.ok(z.b - z.a > s); // po dojściu do granicy oddalanie działa od razu
 });

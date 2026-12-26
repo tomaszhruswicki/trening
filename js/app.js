@@ -23,10 +23,11 @@ function render(keep) {
   else if (v === "ustawienia") renderSettings(main, ctx);
   else if (!S.cache.fetchedAt) main.innerHTML = `<p class="empty load">${busy ? "Pobieranie danych z Intervals…" : "Brak danych. Dotknij strzałki u góry, żeby pobrać."}</p>`;
   else if (v === "tydzien") renderWeek(main, isDate(id) ? id : todayISO());
-  else if (v === "forma") renderForm(main, ctx);
+  else if (v === "forma") renderForm(main);
   else if (v === "trening") renderActivity(main, id, ctx);
   else renderDay(main, isDate(id) ? id : todayISO(), ctx);
   const tab = v === "tydzien" || v === "forma" || v === "ustawienia" ? v : "dzien";
+  if (!keep) { main.classList.remove("in"); void main.offsetWidth; main.classList.add("in"); }
   document.querySelectorAll("#tabs a").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   scrollTo(0, y);
 }

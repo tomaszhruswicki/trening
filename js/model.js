@@ -184,18 +184,25 @@ export function rolling(wellness, f, from, to, n = 7) {
   }
   return out;
 }
-// Strumienie uśrednione do max punktów po czasie; przerwa w nagraniu dłuższa niż 30 s przerywa linię
-export function trace(st, max = 320) {
+const from = (t, x) => { let a = 0, b = t.length; while (a < b) { const m = (a + b) >> 1; t[m] < x ? a = m + 1 : b = m; } return a; }; // pierwszy punkt o czasie >= x
+// Strumienie z zakresu a-b sekund uśrednione do max punktów po czasie; przerwa w nagraniu dłuższa niż 30 s przerywa linię
+export function trace(st, max = 320, a = 0, b = st?.time?.[st.time.length - 1]) {
   const time = st?.time; if (!time?.length) return null;
-  const end = time[time.length - 1], w = Math.max(1, end / max), n = Math.floor(end / w) + 1, out = { t: Array.from({ length: n }, (_, i) => i * w) };
+  const w = Math.max(1, (b - a) / max), n = Math.floor((b - a) / w + 1e-6) + 1, i0 = from(time, a), i1 = from(time, b + 1e-6), out = { t: Array.from({ length: n }, (_, i) => a + i * w) };
   for (const k of ["watts", "heartrate", "velocity_smooth", "altitude"]) {
     const d = st[k]; if (!d?.some(v => v > 0)) continue;
     const s = new Float64Array(n), c = new Uint32Array(n);
-    d.forEach((v, i) => { if (Number.isFinite(v) && (k !== "heartrate" || v > 0)) { const b = Math.floor(time[i] / w); s[b] += v; c[b]++; } });
+    for (let i = i0; i < i1; i++) { const v = d[i]; if (Number.isFinite(v) && (k !== "heartrate" || v > 0)) { const x = Math.min(n - 1, Math.floor((time[i] - a) / w + 1e-6)); s[x] += v; c[x]++; } }
     const raw = Array.from(s, (v, i) => c[i] ? v / c[i] : null);
     // pojedyncze puste przedziały (rzadki zapis zegarka) łączymy, dłuższe zostają przerwą
     let last = -1; raw.forEach((v, i) => { if (v === null) return; if (last >= 0 && i - last > 1 && (i - last) * w <= 30) for (let j = last + 1; j < i; j++) raw[j] = raw[last] + (v - raw[last]) * (j - last) / (i - last); last = i; });
     out[k] = raw;
   }
   return out;
+}
+// Średnia i maksimum z zakresu a-b sekund; min = najmniejsza liczona wartość (tętno bez zer, tempo bez postojów)
+export function rangeStats(st, k, a, b, min = -Infinity) {
+  let s = 0, n = 0, top = -Infinity;
+  for (let i = from(st.time, a), e = from(st.time, b + 1e-6); i < e; i++) { const v = st[k][i]; if (Number.isFinite(v) && v >= min) { s += v; n++; if (v > top) top = v; } }
+  return n ? { avg: s / n, max: top } : null;
 }

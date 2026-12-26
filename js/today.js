@@ -37,10 +37,11 @@ const SPAN = { hrv: "średnia 7 dni", rhr: "średnia 7 dni", sleep: "średnia 3 
 function readyCard(date, today) {
   const r = readiness(S.cache.wellness, date), w = S.cache.wellness.find(x => x.date === date) || {}, ok = r.score !== null, form = w.ctl > 0 ? w.ctl - w.atl : NaN;
   const tile = (k, v, sub, cls = "") => `<div class="tile ${cls}"><span>${k}</span><b>${v}</b><em>${sub || "&nbsp;"}</em></div>`;
-  const kpi = `<div class="tiles kpi">${tile("Gotowość", ok ? Math.round(r.score) : "–", ok ? "na 100" : "za mało danych", ok ? r.level.key : "")}${tile("Fitness", w.ctl > 0 ? fmt(w.ctl) : "–", "", "fit")}${tile("Zmęczenie", w.atl > 0 ? fmt(w.atl) : "–", "", "fat")}${tile("Forma", Number.isFinite(form) ? sgn(form) : "–", formZone(form)?.name)}</div>`;
-  if (!ok) return `<section class="card">${kpi}<p class="muted small">Gotowość wymaga HRV, tętna spoczynkowego lub snu z co najmniej 14 dni albo wypełnionej ankiety.</p></section>`;
+  const kpi = `<div class="tiles kpi">${tile("Fitness", w.ctl > 0 ? fmt(w.ctl) : "–", "42 dni", "fit")}${tile("Zmęczenie", w.atl > 0 ? fmt(w.atl) : "–", "7 dni", "fat")}${tile("Forma", Number.isFinite(form) ? sgn(form) : "–", formZone(form)?.name)}</div>`;
+  if (!ok) return `<section class="card"><h2>Gotowość</h2><p class="muted small">Za mało danych. Potrzebne HRV, tętno spoczynkowe lub sen z co najmniej 14 dni albo wypełniona ankieta.</p>${kpi}</section>`;
   const few = r.weight < 0.5 ? `<p class="small muted">Wynik tylko z części danych, mniej pewny.</p>` : "";
-  return `<section class="card">${kpi}<p class="small"><b>${r.level.word}.</b> <span class="muted">${date === today ? r.level.text : `Stan z ${dnum(date)}.`}</span></p>${few}
+  return `<section class="card"><div class="hero ${r.level.key}"><b>${Math.round(r.score)}</b><div><h2>${r.level.word}</h2><p class="muted small">${date === today ? r.level.text : `Stan z ${dnum(date)}.`}</p></div></div>
+    <div class="scale" role="img" aria-label="Gotowość ${Math.round(r.score)} na 100"><i style="left:${Math.max(2, Math.min(98, r.score)).toFixed(0)}%"></i></div>${few}${kpi}
     <details><summary>Z czego wynika gotowość</summary><div class="comps">${r.components.map(c => {
       const k = c.score >= 65 ? "good" : c.score >= 40 ? "warn" : "bad";
       return `<div class="comp${c.skipped ? " off" : ""}"><span>${c.label}<small>${c.skipped ? "pominięta: słabe HRV, tętno lub ankieta" : SPAN[c.key] + (c.key === "hrv" ? `, ${date === today ? "dziś" : "tego dnia"} ${c.today ? Math.round(c.today) : "bez pomiaru"}` : "")}</small></span><span class="r"><b>${val(c)}</b><small>${base(c)}</small></span><span class="bar ${k}" title="${Math.round(c.score)}/100"><i style="width:${Math.max(3, c.score).toFixed(0)}%"></i></span></div>`;

@@ -2,6 +2,12 @@
 
 Najnowsze na górze.
 
+## 26.12.2026: wykresy i lżejszy wygląd (0.3.0)
+
+- **Wspólny zakres i kursor** dla wszystkich wykresów widoku (`chartView` w `js/charts.js`). Przebieg liczony od nowa dla widocznego fragmentu, więc przybliżenie pokazuje więcej szczegółów, a średnia i maksimum pochodzą z surowych danych fragmentu.
+- **Gesty:** dwa palce = zakres, jeden palec = przesuwanie po przybliżeniu albo odczyt, przytrzymanie = odczyt, dwa dotknięcia = przybliżenie. Pionowe przewijanie strony działa także z wykresu.
+- **Wygląd:** bez ramek i siatek tabelkowych, duże zaokrąglone liczby, miękkie karty.
+
 ## 26.12.2026: wygląd (0.2.0)
 
 - **Neutralny wygląd zamiast identyfikacji movementcare** (decyzja Tomasza): przejrzystość TrainingPeaks i analityka Intervals.icu. Nazwa w aplikacji: „Trening”.
