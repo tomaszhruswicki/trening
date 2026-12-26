@@ -1,0 +1,16 @@
+# Decyzje
+
+Najnowsze na górze.
+
+## 26.12.2026: MVP
+
+- **Osobny projekt, nie część movementcare360 ani fuelingu.** movementcare360 jest lokalne i trzyma dane wielu zawodników; tu ma być lekki podgląd na telefon. Osobna subdomena = osobna pamięć przeglądarki, więc klucz wkleja się osobno niż w fuelingu.
+- **Pierwsza publikacja pod `tomaszhruswicki.github.io/trening`**, zanim powstanie wpis DNS. Osobna pamięć przeglądarki obowiązuje dopiero na własnej subdomenie; do tego czasu pod adresem `github.io` nie może działać inna strona.
+- **Architektura fuelingu:** moduły ES bez budowania, klucz w `localStorage`, brak serwera. movementcare nie przechowuje danych zdrowotnych zawodników.
+- **Hosting GitHub Pages pod domeną movementcare.pl** zamiast serwera WordPressa: osobno od sklepu, wdrożenie bez haseł, łatwe cofnięcie.
+- **Zmiany bezpieczeństwa względem fuelingu:** klucz zapisywany dopiero po sprawdzeniu, wylogowanie usuwa klucz i wszystkie dane, `default-src 'none'`, zapisy bez ponawiania.
+- **Ograniczenie:** klucz API daje pełny dostęp do konta Intervals i leży w pamięci przeglądarki. Do własnego użytku wystarczy; dla zawodników lepsze jest logowanie OAuth Intervals (roadmapa).
+- **Gotowość 1:1 z movementcare360.** Porównanie na 1200 losowych dniach: różnica 0. Wagi i progi są widoczne w kodzie strony, tak jak w każdej aplikacji bez serwera.
+- **Parowanie planu z wykonaniem tylko z Intervals** (`paired_event_id`), jak w fuelingu.
+- **Kolor kroków z tętna i tempa przez strefy**, inaczej bieg w Z2 tętna byłby czerwony.
+- **Pobieranie:** pełny zakres co 12 h i na żądanie (wellness 450 dni, treningi i plan 120 dni), poza tym ostatnie 14 dni.

@@ -1,0 +1,1 @@
+{"name":"trening","type":"module","private":true,"scripts":{"test":"node --test","start":"node tools/serve.mjs . 8766"}}
